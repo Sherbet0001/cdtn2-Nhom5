@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  # CSDL MySQL 8.0 phục vụ ứng dụng
+  mysql-db:
+    image: mysql:8.0
+    container_name: freelance_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ''
+      MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+      MYSQL_DATABASE: freelance_db
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./src/main/resources/seed_data_buoi7.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - freelance-network
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --innodb-ft-min-token-size=2
+
+  # Backend Spring Boot
+  backend:
+    build: .
+    container_name: freelance_backend
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-db:3306/freelance_db?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ''
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    depends_on:
+      - mysql-db
+    networks:
+      - freelance-network
+
+volumes:
+  mysql_data:
+
+networks:
+  freelance-network:
+    driver: bridge

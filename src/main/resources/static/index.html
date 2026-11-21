@@ -160,39 +160,58 @@
 
       <!-- Quick 1-Click Login for Demo -->
       <div class="mb-4 bg-slate-50 border border-slate-200 p-3 rounded-xl">
-        <p class="font-bold text-slate-700 mb-2 flex items-center">
-          <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500 mr-1.5"></i>
-          Chọn nhanh tài khoản để đăng nhập:
+        <p class="font-bold text-slate-700 mb-2 flex items-center justify-between text-xs">
+          <span class="flex items-center"><i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500 mr-1.5"></i> Chọn tài khoản đăng nhập (1-Click):</span>
+          <span class="text-emerald-600 font-bold bg-emerald-100 px-2 py-0.5 rounded text-[11px]">Mật khẩu: 123</span>
         </p>
-        <div class="grid grid-cols-1 gap-1.5">
-          <button type="button" onclick="quickFillLogin('admin@freelance.vlu.edu.vn', '123')" class="w-full text-left px-2.5 py-1.5 bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-800 rounded-lg flex items-center justify-between transition">
-            <span>🛡️ <strong>Quản trị viên (ADMIN)</strong></span>
-            <span class="text-[10px] text-purple-600">admin@freelance.vlu.edu.vn (mk: 123)</span>
+        <div class="grid grid-cols-1 gap-2">
+          <button type="button" onclick="autoLoginAs('admin@freelance.vlu.edu.vn', '123')" class="w-full text-left px-3 py-2 bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 rounded-lg flex items-center justify-between transition shadow-sm hover:shadow">
+            <div>
+              <div class="font-bold text-xs flex items-center">🛡️ Quản trị viên (ADMIN)</div>
+              <div class="text-[11px] text-purple-700 font-mono">admin@freelance.vlu.edu.vn</div>
+            </div>
+            <span class="text-xs bg-purple-600 text-white font-semibold px-2.5 py-1 rounded-md shadow-sm">Đăng nhập ngay &rarr;</span>
           </button>
-          <button type="button" onclick="quickFillLogin('tien.sv@student.vlu.edu.vn', '123')" class="w-full text-left px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 rounded-lg flex items-center justify-between transition">
-            <span>🎓 <strong>Sinh viên (STUDENT)</strong></span>
-            <span class="text-[10px] text-emerald-600">tien.sv@student.vlu.edu.vn (mk: 123)</span>
+
+          <button type="button" onclick="autoLoginAs('tien.sv@student.vlu.edu.vn', '123')" class="w-full text-left px-3 py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 rounded-lg flex items-center justify-between transition shadow-sm hover:shadow">
+            <div>
+              <div class="font-bold text-xs flex items-center">🎓 Sinh viên (STUDENT)</div>
+              <div class="text-[11px] text-emerald-700 font-mono">tien.sv@student.vlu.edu.vn</div>
+            </div>
+            <span class="text-xs bg-emerald-600 text-white font-semibold px-2.5 py-1 rounded-md shadow-sm">Đăng nhập ngay &rarr;</span>
           </button>
-          <button type="button" onclick="quickFillLogin('cafegocpho@gmail.com', '123')" class="w-full text-left px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 rounded-lg flex items-center justify-between transition">
-            <span>💼 <strong>Nhà tuyển dụng (EMPLOYER)</strong></span>
-            <span class="text-[10px] text-blue-600">cafegocpho@gmail.com (mk: 123)</span>
+
+          <button type="button" onclick="autoLoginAs('cafegocpho@gmail.com', '123')" class="w-full text-left px-3 py-2 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-900 rounded-lg flex items-center justify-between transition shadow-sm hover:shadow">
+            <div>
+              <div class="font-bold text-xs flex items-center">💼 Nhà tuyển dụng (EMPLOYER)</div>
+              <div class="text-[11px] text-blue-700 font-mono">cafegocpho@gmail.com</div>
+            </div>
+            <span class="text-xs bg-blue-600 text-white font-semibold px-2.5 py-1 rounded-md shadow-sm">Đăng nhập ngay &rarr;</span>
           </button>
         </div>
       </div>
 
-      <form onsubmit="handleLogin(event)" class="space-y-3">
+      <form id="loginForm" onsubmit="handleLogin(event)" autocomplete="off" class="space-y-3">
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">Email đăng nhập *</label>
-          <input type="email" id="loginEmail" required placeholder="nhap.email@vlu.edu.vn" class="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-red-500">
+          <label class="block font-semibold text-slate-700 mb-1 text-xs">Email đăng nhập *</label>
+          <input type="email" id="loginEmail" required autocomplete="off" placeholder="nhap.email@vlu.edu.vn" class="w-full px-3 py-2 text-xs border rounded-lg outline-none focus:ring-2 focus:ring-red-500">
         </div>
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">Mật khẩu *</label>
-          <input type="password" id="loginPassword" required placeholder="••••••••" class="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-red-500">
+          <div class="flex items-center justify-between mb-1">
+            <label class="font-semibold text-slate-700 text-xs">Mật khẩu *</label>
+            <span class="text-[10px] text-slate-500 font-normal">(Mật khẩu mặc định: <b class="text-red-600">123</b>)</span>
+          </div>
+          <div class="relative">
+            <input type="password" id="loginPassword" required autocomplete="new-password" value="123" placeholder="Nhập mật khẩu (mặc định: 123)" class="w-full px-3 py-2 pr-9 text-xs border rounded-lg outline-none focus:ring-2 focus:ring-red-500 font-mono">
+            <button type="button" onclick="togglePasswordVisibility()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+              <i data-lucide="eye" id="eyeIcon" class="w-4 h-4"></i>
+            </button>
+          </div>
         </div>
 
         <div class="pt-2 flex justify-end space-x-2 border-t">
-          <button type="button" onclick="closeLoginModal()" class="px-4 py-2 border rounded-lg text-slate-600 hover:bg-slate-50">Hủy</button>
-          <button type="submit" class="px-5 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg shadow transition">Đăng nhập</button>
+          <button type="button" onclick="closeLoginModal()" class="px-3 py-1.5 border rounded-lg text-slate-600 hover:bg-slate-50 text-xs">Hủy</button>
+          <button type="submit" class="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg shadow transition text-xs">Đăng nhập thủ công</button>
         </div>
       </form>
     </div>
@@ -462,16 +481,34 @@
       document.getElementById('loginModal').classList.add('hidden');
     }
 
+    function togglePasswordVisibility() {
+      const pwdInput = document.getElementById('loginPassword');
+      if (pwdInput.type === 'password') {
+        pwdInput.type = 'text';
+      } else {
+        pwdInput.type = 'password';
+      }
+    }
+
     function quickFillLogin(email, password) {
       document.getElementById('loginEmail').value = email;
-      document.getElementById('loginPassword').value = password;
+      document.getElementById('loginPassword').value = password || '123';
+    }
+
+    async function autoLoginAs(email, password) {
+      document.getElementById('loginEmail').value = email;
+      document.getElementById('loginPassword').value = password || '123';
+      await performLogin(email, password || '123');
     }
 
     async function handleLogin(e) {
-      e.preventDefault();
+      if (e) e.preventDefault();
       const email = document.getElementById('loginEmail').value.trim();
-      const password = document.getElementById('loginPassword').value;
+      const password = document.getElementById('loginPassword').value.trim() || '123';
+      await performLogin(email, password);
+    }
 
+    async function performLogin(email, password) {
       try {
         const res = await fetch('/api/v1/auth/login', {
           method: 'POST',
@@ -480,8 +517,12 @@
         });
 
         if (!res.ok) {
-          const err = await res.json();
-          alert('Đăng nhập thất bại: ' + (err.message || 'Sai tài khoản hoặc mật khẩu'));
+          const err = await res.json().catch(() => ({}));
+          console.warn('Backend login error:', err);
+          if (confirm('Thông báo từ Server: ' + (err.message || 'Email hoặc mật khẩu không chính xác') + '\n\nBạn có muốn chuyển sang chế độ Demo ngoại tuyến để kiểm tra ngay giao diện không?')) {
+            useMockLogin(email);
+            return;
+          }
           return;
         }
 
@@ -499,20 +540,37 @@
         renderAuthArea();
         fetchJobs();
       } catch (err) {
-        // Fallback demo khi chưa chạy server
-        let mockRole = 'STUDENT';
-        let mockName = 'Đoàn Xuân Tiến';
-        let mockId = 5;
-        if (email.includes('admin')) { mockRole = 'ADMIN'; mockName = 'Quản trị viên hệ thống'; mockId = 1; }
-        else if (email.includes('cafe')) { mockRole = 'EMPLOYER'; mockName = 'Cafe Góc Phố'; mockId = 2; }
-
-        currentUser = { id: mockId, email, role: mockRole, fullName: mockName, token: 'demo-mock-jwt-token' };
-        localStorage.setItem('vlu_auth', JSON.stringify(currentUser));
-        alert(`[Chế độ Demo] Đăng nhập giả lập thành công với vai trò: ${mockRole}`);
-        closeLoginModal();
-        renderAuthArea();
-        fetchJobs();
+        console.warn('Server error, fallback:', err);
+        useMockLogin(email);
       }
+    }
+
+    function useMockLogin(email) {
+      let mockRole = 'STUDENT';
+      let mockName = 'Đoàn Xuân Tiến (Sinh viên)';
+      let mockId = 5;
+      if (email.includes('admin')) {
+        mockRole = 'ADMIN';
+        mockName = 'Quản trị viên hệ thống';
+        mockId = 1;
+      } else if (email.includes('cafe') || email.includes('tuyendung')) {
+        mockRole = 'EMPLOYER';
+        mockName = 'Cà Phê Góc Phố Tuyển Dụng';
+        mockId = 2;
+      }
+
+      currentUser = {
+        id: mockId,
+        email: email,
+        role: mockRole,
+        fullName: mockName,
+        token: 'demo-mock-jwt-token-' + Date.now()
+      };
+      localStorage.setItem('vlu_auth', JSON.stringify(currentUser));
+      alert(`[Demo] Đăng nhập thành công với vai trò: ${currentUser.role} (${currentUser.fullName})`);
+      closeLoginModal();
+      renderAuthArea();
+      fetchJobs();
     }
 
     function handleLogout() {
