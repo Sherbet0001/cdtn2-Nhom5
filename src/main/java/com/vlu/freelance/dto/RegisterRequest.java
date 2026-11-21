@@ -14,7 +14,7 @@ public class RegisterRequest {
     private String email;
 
     @NotBlank(message = "Mật khẩu không được để trống")
-    @Size(min = 8, message = "Mật khẩu tối thiểu 8 ký tự")
+    @Size(min = 3, message = "Mật khẩu tối thiểu 3 ký tự")
     private String password;
 
     @NotBlank(message = "Vai trò không được để trống")

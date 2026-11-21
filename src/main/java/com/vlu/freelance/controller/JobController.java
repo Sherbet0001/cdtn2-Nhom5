@@ -56,7 +56,7 @@ public class JobController {
     ) {
         Page<JobResponse> jobs = jobService.getJobs(
                 keyword, categoryId, locationId, minSalary, salaryUnit,
-                PageRequest.of(page, size, Sort.by("created_at").descending())
+                PageRequest.of(page, size, Sort.by("createdAt").descending())
         );
         return ResponseEntity.ok(jobs);
     }
