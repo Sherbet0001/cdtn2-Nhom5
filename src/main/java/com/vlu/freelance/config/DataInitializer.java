@@ -47,35 +47,35 @@ public class DataInitializer implements CommandLineRunner {
         initUser("cafegocpho@gmail.com", "123", "EMPLOYER", "Cà Phê Góc Phố Tuyển Dụng");
         initUser("tuyendung@tiemtrathangtu.vn", "123", "EMPLOYER", "Tiệm Trà Tháng Tư");
 
-        // 2. Khởi tạo danh mục ngành nghề nếu chưa có
+        // 2. Khởi tạo danh mục ngành nghề nếu chưa có (Category: id, name)
         if (categoryRepository.count() == 0) {
             log.info("==> [DataInitializer] Nạp danh mục ngành nghề...");
             categoryRepository.saveAll(List.of(
-                    new Category(null, "Phục vụ - Nhà hàng", "Nhân viên phục vụ bàn, pha chế, phụ bếp"),
-                    new Category(null, "Bán hàng - Thu ngân", "Nhân viên thu ngân, tư vấn bán hàng, sắp xếp hàng"),
-                    new Category(null, "Gia sư - Trợ giảng", "Gia sư dạy kèm, trợ giảng các trung tâm Anh ngữ"),
-                    new Category(null, "Tổ chức sự kiện", "PG, PB, hỗ trợ hậu cần và check-in sự kiện"),
-                    new Category(null, "Giao hàng - Kho vận", "Nhân viên giao nhận hàng, soạn đơn kho"),
-                    new Category(null, "Lập trình viên thực tập", "Thực tập sinh Java, Frontend, QA Tester"),
-                    new Category(null, "Thiết kế đồ họa", "Thiết kế poster, banner, chỉnh sửa video ngắn"),
-                    new Category(null, "Chăm sóc khách hàng", "Trực fanpage, tư vấn telesales part-time")
+                    new Category(null, "Phục vụ - Nhà hàng"),
+                    new Category(null, "Bán hàng - Thu ngân"),
+                    new Category(null, "Gia sư - Trợ giảng"),
+                    new Category(null, "Tổ chức sự kiện"),
+                    new Category(null, "Giao hàng - Kho vận"),
+                    new Category(null, "Lập trình viên thực tập"),
+                    new Category(null, "Thiết kế đồ họa"),
+                    new Category(null, "Chăm sóc khách hàng")
             ));
         }
 
-        // 3. Khởi tạo danh mục địa điểm nếu chưa có
+        // 3. Khởi tạo danh mục địa điểm nếu chưa có (Location: id, city, district)
         if (locationRepository.count() == 0) {
             log.info("==> [DataInitializer] Nạp danh mục địa điểm...");
             locationRepository.saveAll(List.of(
-                    new Location(null, "Quận 1, TP.HCM"),
-                    new Location(null, "Quận 3, TP.HCM"),
-                    new Location(null, "Quận 7, TP.HCM"),
-                    new Location(null, "Quận Bình Thạnh, TP.HCM"),
-                    new Location(null, "Quận Gò Vấp, TP.HCM"),
-                    new Location(null, "TP. Thủ Đức, TP.HCM"),
-                    new Location(null, "Quận 10, TP.HCM"),
-                    new Location(null, "Quận Phú Nhuận, TP.HCM"),
-                    new Location(null, "Quận Tân Bình, TP.HCM"),
-                    new Location(null, "Làm việc từ xa (Online)")
+                    new Location(null, "TP.HCM", "Quận 1"),
+                    new Location(null, "TP.HCM", "Quận 3"),
+                    new Location(null, "TP.HCM", "Quận 7"),
+                    new Location(null, "TP.HCM", "Quận Bình Thạnh"),
+                    new Location(null, "TP.HCM", "Quận Gò Vấp"),
+                    new Location(null, "TP.HCM", "TP. Thủ Đức"),
+                    new Location(null, "TP.HCM", "Quận 10"),
+                    new Location(null, "TP.HCM", "Quận Phú Nhuận"),
+                    new Location(null, "TP.HCM", "Quận Tân Bình"),
+                    new Location(null, "Toàn quốc", "Làm việc từ xa (Online)")
             ));
         }
 
