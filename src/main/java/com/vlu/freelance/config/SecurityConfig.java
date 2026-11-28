@@ -44,8 +44,15 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 // Danh mục công khai
                 .requestMatchers("/api/v1/categories/**", "/api/v1/locations/**").permitAll()
-                // API công việc, ứng tuyển và quản trị (kiểm thử & demo)
-                .requestMatchers("/api/v1/jobs/**", "/api/v1/applications/**", "/api/v1/admin/**").permitAll()
+                // API công việc, ứng tuyển, hồ sơ, đánh giá, thông báo và quản trị (kiểm thử & demo)
+                .requestMatchers(
+                    "/api/v1/jobs/**",
+                    "/api/v1/applications/**",
+                    "/api/v1/profiles/**",
+                    "/api/v1/reviews/**",
+                    "/api/v1/notifications/**",
+                    "/api/v1/admin/**"
+                ).permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

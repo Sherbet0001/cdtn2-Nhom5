@@ -148,4 +148,30 @@ public class ApplicationService {
         response.put("updatedAt", saved.getUpdatedAt());
         return response;
     }
+
+    /**
+     * FR-14: Sinh viên hủy hồ sơ ứng tuyển khi vẫn đang ở trạng thái PENDING
+     */
+    @Transactional
+    public Map<String, Object> cancelApplication(Long id, Long studentId) {
+        Application app = applicationRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ ứng tuyển với ID: " + id));
+
+        if (!app.getStudentId().equals(studentId)) {
+            throw new ForbiddenException("Bạn không có quyền hủy hồ sơ ứng tuyển này");
+        }
+
+        if (!"PENDING".equalsIgnoreCase(app.getStatus())) {
+            throw new BusinessRuleException("Chỉ có thể hủy hồ sơ đang ở trạng thái chờ duyệt (PENDING)");
+        }
+
+        app.setStatus("CANCELLED");
+        Application saved = applicationRepository.save(app);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("applicationId", saved.getId());
+        response.put("status", saved.getStatus());
+        response.put("message", "Đã hủy hồ sơ ứng tuyển thành công");
+        return response;
+    }
 }

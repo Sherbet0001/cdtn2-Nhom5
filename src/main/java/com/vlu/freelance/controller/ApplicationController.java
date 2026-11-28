@@ -111,4 +111,15 @@ public class ApplicationController {
         Map<String, Object> response = applicationService.updateApplicationStatus(id, request.getStatus(), employerId);
         return ResponseEntity.ok(response);
     }
+
+    @DeleteMapping("/applications/{id}")
+    @Operation(summary = "Sinh viên hủy hồ sơ ứng tuyển đang PENDING (FR-14)")
+    public ResponseEntity<Map<String, Object>> cancelApplication(
+            @PathVariable Long id,
+            Principal principal,
+            @RequestHeader(value = "X-User-Id", required = false) String headerUserId
+    ) {
+        Long studentId = getUserId(principal, headerUserId, 5L);
+        return ResponseEntity.ok(applicationService.cancelApplication(id, studentId));
+    }
 }
