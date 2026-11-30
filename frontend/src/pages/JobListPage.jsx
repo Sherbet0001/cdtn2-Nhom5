@@ -8,9 +8,11 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import FilterBar from '../components/FilterBar';
+import AiChat from '../components/AiChat';
 import JobCard from '../components/JobCard';
 import jobService from '../services/jobService';
 import profileService from '../services/profileService';
+import { useAuth } from '../contexts/AuthContext';
 
 const INITIAL_FILTERS = {
   keyword: '',
@@ -23,6 +25,7 @@ const INITIAL_FILTERS = {
 const PAGE_SIZE = 9;
 
 const JobListPage = () => {
+  const { isAuthenticated, user } = useAuth();
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
   const [categories, setCategories] = useState([]);
@@ -274,6 +277,7 @@ const JobListPage = () => {
           )}
         </>
       )}
+      {isAuthenticated && user?.role === 'STUDENT' && <AiChat key={user.id} />}
     </div>
   );
 };

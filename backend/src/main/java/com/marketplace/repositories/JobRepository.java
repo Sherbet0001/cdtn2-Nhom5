@@ -47,13 +47,7 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
     Optional<Job> findWithDetailsById(@Param("id") Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query(
-            "SELECT j FROM Job j " +
-            "JOIN FETCH j.employer " +
-            "JOIN FETCH j.category " +
-            "JOIN FETCH j.location " +
-            "WHERE j.id = :id"
-    )
+    @Query("SELECT j FROM Job j WHERE j.id = :id")
     Optional<Job> findByIdForUpdate(@Param("id") Long id);
 
     @Query(

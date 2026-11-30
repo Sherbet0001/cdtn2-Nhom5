@@ -57,45 +57,115 @@ Tất cả tài khoản mẫu đều được băm mật khẩu bằng **BCrypt*
 
 ---
 
-## 3. Hướng dẫn Cài đặt & Khởi chạy
+## 3. Hướng dẫn cài đặt và khởi chạy
 
-### Cách 1: Chạy trọn bộ bằng Docker Compose (Khuyên dùng khi đóng gói / nghiệm thu)
-Tại thư mục gốc `cdtn2-Nhom5`:
-```bash
-docker compose up -d --build
+Chọn **Docker Compose** để trình diễn cho giảng viên, **H2** để phát triển nhanh, hoặc **MySQL local** để kiểm tra với MySQL. Cả ba đường chạy đều có thể dùng mà không cần cấu hình IntelliJ cá nhân hoặc Gemini API key.
+
+### A. Quick Start — Docker Compose
+
+Yêu cầu Docker Desktop chạy Linux containers, Docker Compose v2 và Git. Trong PowerShell:
+
+```powershell
+git clone --branch buidangkhoa https://github.com/Sherbet0001/cdtn2-Nhom5.git
+Set-Location cdtn2-Nhom5
+Copy-Item .env.example .env
+$jwtBytes = New-Object byte[] 32
+$jwtRng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $jwtRng.GetBytes($jwtBytes) } finally { $jwtRng.Dispose() }
+$jwtSecret = [Convert]::ToBase64String($jwtBytes)
+(Get-Content -LiteralPath .env) -replace '^JWT_SECRET=$', "JWT_SECRET=$jwtSecret" |
+    Set-Content -LiteralPath .env -Encoding ascii
+Remove-Variable jwtSecret, jwtBytes, jwtRng
 ```
-- **Giao diện Frontend (Nginx)**: `http://localhost:5173`
-- **Backend API**: `http://localhost:8080/api/v1`
-- **Swagger UI**: `http://localhost:8080/swagger-ui.html`
-- **MySQL 8.0**: cổng `3306` (tự động nạp `database/schema.sql` và `database/seed.sql`).
 
-### Cách 2: Chạy trực tiếp trên máy phát triển (Local Development)
+Mở `.env` trong trình soạn thảo. Đặt hai mật khẩu riêng cho `MYSQL_ROOT_PASSWORD` và `DB_PASSWORD`. Giữ `DB_USERNAME=cdtn2` hoặc chọn tên tài khoản ứng dụng khác ngoài `root`. MySQL tạo tài khoản này với `DB_PASSWORD` và quyền trên `DB_NAME` khi khởi tạo volume mới. Để trống Gemini nếu chỉ trình diễn chức năng thông thường. Giữ `.env` ngoài Git.
 
-#### Bước 1: Khởi chạy Backend (Spring Boot)
-- **Chạy với MySQL 8.0** (mặc định tại `localhost:3306/student_job_marketplace`):
-  ```bash
-  cd backend
-  ./mvnw spring-boot:run
-  ```
-- **Chạy chế độ độc lập Offline (Plan B với H2 MySQL-mode khi chưa bật MySQL)**:
-  ```bash
-  cd backend
-  ./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
-  ```
-
-#### Bước 2: Khởi chạy Frontend (ReactJS + Vite)
-```bash
-cd frontend
-npm install
-npm run dev
+```powershell
+docker compose -p cdtn2-demo config --quiet
+docker compose -p cdtn2-demo up -d --build --wait
+docker compose -p cdtn2-demo ps
 ```
-- Giao diện Web chạy tại: `http://localhost:5173`
 
-#### Bước 3: Chạy bộ kiểm thử tự động (36 bài kiểm thử Unit & Integration)
-```bash
-cd backend
-./mvnw test
+Mở **http://127.0.0.1:5173**, chọn **Đăng nhập** và dùng tài khoản Student, Employer hoặc Admin ở [mục tài khoản demo](#2-tài-khoản-demo-kèm-dữ-liệu-mẫu-databaseseedsql--backendsrcmainresourcesdatasql). Sau khi đăng nhập Student, mở **Tìm việc làm** để xem dữ liệu mẫu. Nếu cổng `5173` bận, đặt `COMPOSE_FRONTEND_PORT` trong `.env` sang cổng trống và mở URL tương ứng. Chỉ frontend lắng nghe trên loopback của máy. Nginx chuyển tiếp `/api/v1` đến `backend:8080`, còn backend kết nối `mysql:3306` trên mạng Compose.
+
+MySQL nạp `database/schema.sql` rồi `database/seed.sql` khi volume còn mới. Backend đợi MySQL kiểm tra được schema, khởi động với Hibernate `validate` và tắt SQL init. Frontend đợi backend trả thành công từ API danh mục. Nếu `cdtn2-demo` đã có volume, đổi **tên project** nếu muốn tạo một bản demo riêng. Thay mật khẩu hoặc username trong `.env` không provision lại tài khoản trên volume cũ. Dùng mục C để xử lý database hiện có.
+
+Dừng bằng `docker compose -p cdtn2-demo stop`. Lần sau chạy lại lệnh `up` với cùng tên project để dùng lại dữ liệu. Tránh `down -v` vì tùy chọn đó xóa volume.
+
+### B. Local Development — H2
+
+Trên Windows, xem [Hướng dẫn chạy và demo bằng VS Code](docs/VSCODE_LOCAL_DEMO.md) để dùng launcher PowerShell, VS Code Tasks và Java Debugger với MySQL hoặc H2.
+
+Yêu cầu Java 17 và Node.js 20. Từ root repository, mở PowerShell chạy backend:
+
+```powershell
+$jwtBytes = New-Object byte[] 32
+$jwtRng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $jwtRng.GetBytes($jwtBytes) } finally { $jwtRng.Dispose() }
+$env:JWT_SECRET = [Convert]::ToBase64String($jwtBytes)
+$env:SERVER_PORT = '8081'
+$env:GEMINI_API_KEY = ''
+$env:GEMINI_MODEL = ''
+Set-Location backend
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"
 ```
+
+Mở PowerShell thứ hai ở root repository:
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev -- --host 127.0.0.1
+```
+
+Mở URL Vite in ra và đăng nhập bằng tài khoản demo ở mục 2. Để `VITE_API_BASE_URL` ở mặc định `/api/v1`. Nếu cổng backend `8081` bận, chọn cổng trống, ví dụ `8082`, trong `SERVER_PORT`. Ở terminal frontend, đặt `$env:CDTN2_BACKEND_URL = 'http://127.0.0.1:8082'` trước khi chạy lại Vite. Nếu cổng frontend bận, dùng URL mà Vite in ra hoặc chỉ định cổng bằng `--port`.
+
+Có thể dùng IntelliJ để chạy `ParttimeMarketplaceApplication` với active profile `h2` và cùng các biến trong **Run → Edit Configurations → Environment variables**. Spring Boot không tự nạp `backend/.env`. File `backend/.env.example` là danh sách tham chiếu. Các biến đặt trong terminal chỉ truyền cho tiến trình con chạy từ terminal đó.
+
+H2 chạy trong bộ nhớ và dựng lại dữ liệu demo khi backend khởi động lại. Dùng H2 để phát triển nhanh. Dùng MySQL và các suite tích hợp MySQL riêng để kiểm tra migration và hành vi MySQL.
+
+### C. Local Development — MySQL
+
+Trong MySQL Workbench, kết nối tới instance local, tạo một schema riêng, ví dụ `cdtn2_local`, và cấp cho tài khoản ứng dụng quyền trên schema đó. Xác nhận schema đang chọn bằng `SELECT DATABASE();` trước khi chạy script.
+
+- **Schema mới.** Chạy [database/schema.sql](database/schema.sql) trong schema đã chọn. File này có cả cột `status_before_hidden` và bảng `tbl_application_cvs`. Chạy thêm [database/seed.sql](database/seed.sql) nếu muốn tài khoản và dữ liệu demo. Với schema mới đã dùng file hiện hành, bỏ qua hai migration bổ sung.
+- **Schema cũ.** Sao lưu toàn bộ schema và dữ liệu bằng `mysqldump`, kiểm tra khả năng restore trên schema thử riêng và tạm dừng các thao tác ghi. Kiểm tra metadata rồi áp dụng theo thứ tự [001](database/migrations/001_add_job_status_before_hidden.sql) nếu thiếu cột, [002](database/migrations/002_add_application_cvs.sql) nếu thiếu bảng. Nếu đối tượng đã tồn tại, đối chiếu định nghĩa trước khi bỏ qua. Giữ `status_before_hidden=NULL` cho các tin cũ chưa có bằng chứng về trạng thái trước khi ẩn. Xem [checklist](docs/RELEASE_CHECKLIST.md) và [ERD](docs/ERD.md).
+
+Trong PowerShell chạy backend, sinh `$env:JWT_SECRET` bằng lệnh ở mục B, rồi cấu hình kết nối. Ví dụ nhập mật khẩu riêng tại prompt:
+
+```powershell
+$env:SERVER_PORT = '8081'
+$env:DB_HOST = '127.0.0.1'
+$env:DB_PORT = '3306'
+$env:DB_NAME = 'cdtn2_local'
+$env:DB_USERNAME = 'cdtn2'
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Mật khẩu MySQL' -AsSecureString)).Password
+$env:SPRING_JPA_HIBERNATE_DDL_AUTO = 'validate'
+$env:SPRING_SQL_INIT_MODE = 'never'
+Set-Location backend
+.\mvnw.cmd spring-boot:run
+```
+
+Chạy frontend như mục B. Nếu chọn profile `release`, đặt `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` và `JWT_SECRET`, rồi truyền `"-Dspring-boot.run.profiles=release"` cho Maven Wrapper. Profile này mặc định dùng `validate`, tắt SQL init và SQL log.
+
+**Admin đầu tiên cho release không seed.** Chạy [Initialize-ReleaseFoundation.ps1](database/Initialize-ReleaseFoundation.ps1) sau khi tạo schema bằng tài khoản đã được cấp quyền nạp dữ liệu nền. Chuẩn bị BCrypt hash của mật khẩu Admin bằng công cụ local như `htpasswd -nBC 12 cdtn2_admin`, nhập mật khẩu tại prompt và lấy phần hash sau dấu hai chấm. Cung cấp hash tại prompt của script. Ví dụ dùng MySQL login path đã thiết lập cục bộ:
+
+```powershell
+.\database\Initialize-ReleaseFoundation.ps1 -Database cdtn2_local -HostName 127.0.0.1 -Port 3306 `
+    -User cdtn2 -AdminEmail '<email-admin>' -LoginPath '<login-path>'
+```
+
+Script tạo Admin đầu tiên khi chưa có Admin và nạp danh mục, địa điểm. Dùng mật khẩu đã chọn để đăng nhập. Với database đã nạp seed demo, dùng tài khoản ở mục 2.
+
+### Gemini tùy chọn và xử lý lỗi
+
+- **Bật Gemini.** Đặt `GEMINI_API_KEY` và `GEMINI_MODEL` trên backend rồi khởi động lại. Với Compose, cập nhật `.env` và chạy lại `docker compose -p cdtn2-demo up -d`. Với PowerShell hoặc IntelliJ, đặt trong môi trường của backend. Khi thiếu key, yêu cầu AI hợp lệ trả `503 AI_UNAVAILABLE`. Đăng nhập, tìm việc và ứng tuyển vẫn dùng được.
+- **Thiếu `JWT_SECRET`.** Sinh khóa riêng tối thiểu 32 ký tự và cấp cho đúng tiến trình. Giữ cùng giá trị qua các lần khởi động nếu muốn token đã cấp tiếp tục hợp lệ. `JWT_EXPIRATION_SECONDS` mặc định là 7200, tính bằng giây.
+- **MySQL báo `Access denied`.** Kiểm tra đúng schema, tài khoản và mật khẩu của instance đích. Với Compose, các giá trị cấp khi tạo volume lần đầu phải khớp với tài khoản hiện có. Với database đang sử dụng, kiểm tra quyền hoặc cập nhật tài khoản theo quy trình quản trị.
+- **Cổng bị chiếm hoặc Vite gọi nhầm backend.** Với Compose, đổi `COMPOSE_FRONTEND_PORT`. Với local, ghép đúng `SERVER_PORT` và `CDTN2_BACKEND_URL`. Kiểm tra biến trong PowerShell đang chạy tiến trình và khởi động lại dịch vụ vừa đổi cấu hình.
+- **Hibernate báo thiếu cột hoặc bảng.** Xác nhận datasource trỏ đúng schema. Đối chiếu hai migration ở mục C trước khi thay đổi schema. Giữ `validate` và SQL init `never` cho MySQL đã khởi tạo.
+- **Chạy test tự động.** Từ `backend`, chạy `.\mvnw.cmd test '-Dtest=*,!MySqlConfigurationIntegrationTests,!MySqlReleaseVerificationTests'`. Từ `frontend`, chạy `npm.cmd run build`. Chỉ bật suite MySQL trên schema kiểm thử độc lập.
+
 
 ---
 

@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS tbl_jobs (
     end_date DATE NOT NULL,
     slots INT NOT NULL DEFAULT 1,
     status VARCHAR(20) NOT NULL DEFAULT 'OPEN',
+    status_before_hidden VARCHAR(20) NULL DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_jobs_employer FOREIGN KEY (employer_id) REFERENCES tbl_users (id) ON DELETE RESTRICT,
@@ -75,6 +76,14 @@ CREATE TABLE IF NOT EXISTS tbl_applications (
     CONSTRAINT uk_job_student UNIQUE (job_id, student_id),
     CONSTRAINT fk_app_job FOREIGN KEY (job_id) REFERENCES tbl_jobs (id) ON DELETE RESTRICT,
     CONSTRAINT fk_app_student FOREIGN KEY (student_id) REFERENCES tbl_users (id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS tbl_application_cvs (
+    application_id BIGINT PRIMARY KEY,
+    file_name VARCHAR(255) NOT NULL,
+    pdf_data BLOB NOT NULL,
+    CONSTRAINT fk_application_cvs_application FOREIGN KEY (application_id)
+        REFERENCES tbl_applications (id) ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS tbl_reviews (

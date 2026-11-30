@@ -26,9 +26,16 @@ axiosClient.interceptors.request.use(
 // Response Interceptor: Bắt lỗi tập trung 401 (Unauthorized) và 403 (Forbidden)
 axiosClient.interceptors.response.use(
   (response) => response.data,
-  (error) => {
+  async (error) => {
     const status = error.response?.status;
-    const responseData = error.response?.data;
+    let responseData = error.response?.data;
+    if (responseData instanceof Blob && responseData.type.includes('json')) {
+      try {
+        responseData = JSON.parse(await responseData.text());
+      } catch {
+        responseData = null;
+      }
+    }
 
     if (status === 401) {
       const isAuthEndpoint =

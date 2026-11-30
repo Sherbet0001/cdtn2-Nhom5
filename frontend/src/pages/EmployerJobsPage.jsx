@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Edit3,
   Eye,
   Inbox,
@@ -41,6 +43,8 @@ const JOB_STATUS_BADGE = {
 
 const EmployerJobsPage = () => {
   const [jobs, setJobs] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [errorState, setErrorState] = useState(null);
   const [statusLoadingJobId, setStatusLoadingJobId] = useState(null);
@@ -51,8 +55,13 @@ const EmployerJobsPage = () => {
     setIsLoading(true);
     setErrorState(null);
     try {
-      const response = await jobService.getMyJobs({ page: 0, size: 50 });
+      const response = await jobService.getMyJobs({ page, size: 50 });
       setJobs(response.data?.content || []);
+      const pageCount = response.data?.totalPages ?? 0;
+      setTotalPages(pageCount);
+      if (page >= pageCount && page > 0) {
+        setPage(Math.max(0, pageCount - 1));
+      }
     } catch (error) {
       setErrorState({
         message: error.message || 'Không thể tải danh sách tin tuyển dụng của bạn.',
@@ -61,11 +70,16 @@ const EmployerJobsPage = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     loadMyJobs();
   }, [loadMyJobs]);
+
+  const handlePageChange = (targetPage) => {
+    setIsLoading(true);
+    setPage(targetPage);
+  };
 
   const handleStatusChange = async (jobId, targetStatus) => {
     setStatusLoadingJobId(jobId);
@@ -318,6 +332,31 @@ const EmployerJobsPage = () => {
             );
           })}
         </div>
+      )}
+      {!isLoading && !errorState && totalPages > 1 && (
+        <nav aria-label="Phân trang tin tuyển dụng" className="mt-8 flex items-center justify-center gap-2">
+          <button
+            type="button"
+            disabled={page === 0 || statusLoadingJobId !== null}
+            onClick={() => handlePageChange(page - 1)}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Trang trước
+          </button>
+          <span className="px-3 text-xs font-semibold text-slate-700">
+            Trang {page + 1} / {totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={page + 1 >= totalPages || statusLoadingJobId !== null}
+            onClick={() => handlePageChange(page + 1)}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            Trang sau
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </nav>
       )}
     </div>
   );

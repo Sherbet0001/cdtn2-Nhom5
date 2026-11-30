@@ -3,6 +3,7 @@ package com.marketplace.services;
 import com.marketplace.dtos.ApplicationResponse;
 import com.marketplace.dtos.ApplyJobRequest;
 import com.marketplace.dtos.UpdateApplicationStatusRequest;
+import com.marketplace.entities.ApplicationCv;
 import com.marketplace.entities.ApplicationStatus;
 import com.marketplace.entities.Job;
 import com.marketplace.entities.JobApplication;
@@ -13,6 +14,7 @@ import com.marketplace.entities.Profile;
 import com.marketplace.entities.User;
 import com.marketplace.entities.UserRole;
 import com.marketplace.exceptions.AppException;
+import com.marketplace.repositories.ApplicationCvRepository;
 import com.marketplace.repositories.ApplicationRepository;
 import com.marketplace.repositories.JobRepository;
 import com.marketplace.repositories.ProfileRepository;
@@ -20,7 +22,9 @@ import com.marketplace.repositories.ReviewRepository;
 import com.marketplace.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -35,6 +39,7 @@ import java.util.stream.Collectors;
 public class ApplicationService {
 
     private final ApplicationRepository applicationRepository;
+    private final ApplicationCvRepository applicationCvRepository;
     private final JobRepository jobRepository;
     private final UserRepository userRepository;
     private final ProfileRepository profileRepository;
@@ -50,8 +55,19 @@ public class ApplicationService {
      * @return Thông tin đơn ứng tuyển vừa khởi tạo với trạng thái PENDING
      * @throws AppException Mã lỗi JOB_NOT_FOUND (404), JOB_NOT_OPEN (409), APPLICATION_CONFLICT (409), hoặc CV_REQUIRED (409)
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ApplicationResponse applyJob(Long studentId, Long jobId, ApplyJobRequest request) {
+        return submitApplication(studentId, jobId, request, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ApplicationResponse applyJob(Long studentId, Long jobId, ApplyJobRequest request, MultipartFile file) {
+        ApplicationCvUpload cv = file != null ? ApplicationCvUpload.read(file) : null;
+        return submitApplication(studentId, jobId, request, cv);
+    }
+
+    private ApplicationResponse submitApplication(
+            Long studentId, Long jobId, ApplyJobRequest request, ApplicationCvUpload cv) {
         User student = userRepository.findById(studentId)
                 .orElseThrow(() -> new AppException("USER_NOT_FOUND", "Không tìm thấy tài khoản sinh viên"));
 
@@ -59,7 +75,8 @@ public class ApplicationService {
             throw new AppException("FORBIDDEN_RESOURCE", "Chỉ Sinh viên mới được phép nộp hồ sơ ứng tuyển");
         }
 
-        Job job = jobRepository.findWithDetailsById(jobId)
+        // FR-12/FR-23: Giữ khóa Job đến khi đơn và thông báo được ghi cùng giao dịch.
+        Job job = jobRepository.findByIdForUpdate(jobId)
                 .orElseThrow(() -> new AppException("JOB_NOT_FOUND", "Không tìm thấy tin tuyển dụng"));
 
         // QT-APP (FR-12): Chỉ cho phép ứng tuyển khi tin đang ở trạng thái OPEN
@@ -92,6 +109,9 @@ public class ApplicationService {
                 .build();
 
         JobApplication savedApplication = applicationRepository.save(application);
+        if (cv != null) {
+            applicationCvRepository.save(new ApplicationCv(savedApplication, cv.fileName(), cv.pdfData()));
+        }
 
         // QT-NOTIF (FR-06): Tự động ghi thông báo APPLICATION_NEW vào tbl_notifications cho Nhà tuyển dụng chủ tin
         notificationService.createNotification(
@@ -102,7 +122,11 @@ public class ApplicationService {
         );
 
         Profile employerProfile = profileRepository.findByUserId(job.getEmployer().getId()).orElse(null);
-        return mapToApplicationResponse(savedApplication, studentProfile, employerProfile, studentId);
+        ApplicationResponse response = mapToApplicationResponse(savedApplication, studentProfile, employerProfile, studentId);
+        if (cv != null) {
+            response.setCvFileName(cv.fileName());
+        }
+        return response;
     }
 
     /**
@@ -147,6 +171,20 @@ public class ApplicationService {
      */
     @Transactional(readOnly = true)
     public ApplicationResponse getApplicationById(Long currentUserId, Long applicationId) {
+        JobApplication application = requireApplicationAccess(currentUserId, applicationId);
+        Profile studentProfile = profileRepository.findByUserId(application.getStudent().getId()).orElse(null);
+        Profile employerProfile = profileRepository.findByUserId(application.getJob().getEmployer().getId()).orElse(null);
+        return mapToApplicationResponse(application, studentProfile, employerProfile, currentUserId);
+    }
+
+    @Transactional(readOnly = true)
+    public ApplicationCv getApplicationCv(Long currentUserId, Long applicationId) {
+        requireApplicationAccess(currentUserId, applicationId);
+        return applicationCvRepository.findById(applicationId)
+                .orElseThrow(() -> new AppException("CV_FILE_NOT_FOUND", "Hồ sơ ứng tuyển không có tệp CV đính kèm"));
+    }
+
+    private JobApplication requireApplicationAccess(Long currentUserId, Long applicationId) {
         JobApplication application = applicationRepository.findWithDetailsById(applicationId)
                 .orElseThrow(() -> new AppException("APPLICATION_NOT_FOUND", "Không tìm thấy hồ sơ ứng tuyển"));
 
@@ -158,9 +196,7 @@ public class ApplicationService {
             );
         }
 
-        Profile studentProfile = profileRepository.findByUserId(application.getStudent().getId()).orElse(null);
-        Profile employerProfile = profileRepository.findByUserId(application.getJob().getEmployer().getId()).orElse(null);
-        return mapToApplicationResponse(application, studentProfile, employerProfile, currentUserId);
+        return application;
     }
 
     /**
@@ -201,21 +237,29 @@ public class ApplicationService {
      * @return Thông tin hồ sơ ứng tuyển sau khi cập nhật trạng thái
      * @throws AppException Mã lỗi APPLICATION_NOT_FOUND (404), FORBIDDEN_RESOURCE (403), INVALID_STATUS_TRANSITION (409), hoặc SLOTS_EXCEEDED (409)
      */
-    @Transactional
+    // The job ID lookup precedes the lock. Read the current application and slot count after acquiring it.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ApplicationResponse updateApplicationStatus(
             Long employerId,
             Long applicationId,
             UpdateApplicationStatusRequest request) {
 
-        JobApplication application = applicationRepository.findWithDetailsById(applicationId)
+        Long jobId = applicationRepository.findJobIdByApplicationId(applicationId)
                 .orElseThrow(() -> new AppException("APPLICATION_NOT_FOUND", "Không tìm thấy hồ sơ ứng tuyển"));
-
-        Job job = application.getJob();
+        Job job = jobRepository.findByIdForUpdate(jobId)
+                .orElseThrow(() -> new AppException("JOB_NOT_FOUND", "Không tìm thấy tin tuyển dụng"));
 
         // QT-APP (FR-21, FR-22): Kiểm tra quyền sở hữu tin tuyển dụng của NTD
         if (!job.getEmployer().getId().equals(employerId)) {
             throw new AppException("FORBIDDEN_RESOURCE", "Bạn không có quyền duyệt hồ sơ của tin tuyển dụng thuộc nhà tuyển dụng khác");
         }
+
+        if (job.getStatus() == JobStatus.CLOSED || job.getStatus() == JobStatus.COMPLETED) {
+            throw new AppException("INVALID_STATUS_TRANSITION", "Không thể duyệt hồ sơ của tin đã đóng hoặc hoàn thành");
+        }
+
+        JobApplication application = applicationRepository.findWithDetailsById(applicationId)
+                .orElseThrow(() -> new AppException("APPLICATION_NOT_FOUND", "Không tìm thấy hồ sơ ứng tuyển"));
 
         // QT-APP: Chỉ cho phép chuyển trạng thái một chiều từ PENDING -> ACCEPTED hoặc REJECTED
         if (application.getStatus() != ApplicationStatus.PENDING) {
@@ -224,15 +268,13 @@ public class ApplicationService {
 
         ApplicationStatus targetStatus = ApplicationStatus.valueOf(request.getStatus().trim().toUpperCase());
 
-        // QT-APP (FR-21): Khóa bi quan bản ghi Job và kiểm tra không cho phép số lượng ACCEPTED vượt quá chỉ tiêu slots
+        // QT-APP (FR-21): Kiểm tra chỉ tiêu trong cùng giao dịch đã khóa bản ghi Job.
         if (targetStatus == ApplicationStatus.ACCEPTED) {
-            Job lockedJob = jobRepository.findByIdForUpdate(job.getId())
-                    .orElseThrow(() -> new AppException("JOB_NOT_FOUND", "Không tìm thấy tin tuyển dụng"));
-            long currentAccepted = applicationRepository.countByJobIdAndStatus(lockedJob.getId(), ApplicationStatus.ACCEPTED);
-            if (currentAccepted >= lockedJob.getSlots()) {
+            long currentAccepted = applicationRepository.countByJobIdAndStatus(jobId, ApplicationStatus.ACCEPTED);
+            if (currentAccepted >= job.getSlots()) {
                 throw new AppException(
                         "SLOTS_EXCEEDED",
-                        "Số lượng ứng viên được chấp nhận đã đạt tối đa chỉ tiêu (" + lockedJob.getSlots() + " slots) của tin tuyển dụng"
+                        "Số lượng ứng viên được chấp nhận đã đạt tối đa chỉ tiêu (" + job.getSlots() + " slots) của tin tuyển dụng"
                 );
             }
         }
@@ -338,6 +380,7 @@ public class ApplicationService {
                 .studentSchool(studentProfile != null ? studentProfile.getSchool() : null)
                 .studentMajor(studentProfile != null ? studentProfile.getMajor() : null)
                 .studentCvContent(studentProfile != null ? studentProfile.getCvContent() : null)
+                .cvFileName(app.getCvFileName())
                 .coverLetter(app.getCoverLetter())
                 .status(app.getStatus().name())
                 .hasReviewed(hasReviewed)

@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS tbl_jobs (
     end_date DATE NOT NULL,
     slots INT NOT NULL DEFAULT 1,
     status ENUM('OPEN', 'FILLED', 'COMPLETED', 'CLOSED', 'HIDDEN') NOT NULL DEFAULT 'OPEN',
+    status_before_hidden ENUM('OPEN', 'FILLED', 'COMPLETED', 'CLOSED', 'HIDDEN') NULL DEFAULT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_jobs_employer FOREIGN KEY (employer_id) REFERENCES tbl_users (id) ON DELETE RESTRICT,
@@ -81,6 +82,14 @@ CREATE TABLE IF NOT EXISTS tbl_applications (
     CONSTRAINT fk_app_student FOREIGN KEY (student_id) REFERENCES tbl_users (id) ON DELETE RESTRICT,
     INDEX idx_app_job_status (job_id, status),
     INDEX idx_app_student_history (student_id, applied_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tbl_application_cvs (
+    application_id BIGINT PRIMARY KEY,
+    file_name VARCHAR(255) NOT NULL,
+    pdf_data MEDIUMBLOB NOT NULL,
+    CONSTRAINT fk_application_cvs_application FOREIGN KEY (application_id)
+        REFERENCES tbl_applications (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS tbl_reviews (

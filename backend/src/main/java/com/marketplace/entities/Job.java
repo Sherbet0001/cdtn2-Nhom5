@@ -67,6 +67,10 @@ public class Job {
     @Column(name = "status", nullable = false, length = 20)
     private JobStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status_before_hidden", length = 20)
+    private JobStatus statusBeforeHidden;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

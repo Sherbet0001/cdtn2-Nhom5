@@ -12,8 +12,8 @@ public class JwtProperties {
     /**
      * Khóa bí mật dùng để ký số HMAC-SHA256 cho JWT Token (tối thiểu 32 ký tự).
      */
-    @Value("${app.jwt.secret:vlu-parttime-job-marketplace-secret-key-2026-sprint1-secure-256bit}")
-    private String secret = "vlu-parttime-job-marketplace-secret-key-2026-sprint1-secure-256bit";
+    @Value("${app.jwt.secret}")
+    private String secret;
 
     /**
      * Thời hạn hiệu lực của JWT Token tính bằng giây (Mặc định 7200 giây = 2 giờ).

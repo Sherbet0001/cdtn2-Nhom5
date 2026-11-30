@@ -25,8 +25,20 @@ const jobService = {
     return axiosClient.patch(`/jobs/${id}/status`, { status });
   },
 
-  applyJob(jobId, payload) {
-    return axiosClient.post(`/jobs/${jobId}/applications`, payload);
+  applyJob(jobId, payload, cvFile) {
+    const url = `/jobs/${jobId}/applications`;
+    if (!cvFile) {
+      return axiosClient.post(url, payload);
+    }
+
+    const formData = new FormData();
+    formData.append('coverLetter', payload.coverLetter);
+    formData.append('cv', cvFile);
+    return axiosClient.post(url, formData, { headers: { 'Content-Type': false } });
+  },
+
+  getApplicationCv(id, signal) {
+    return axiosClient.get(`/applications/${id}/cv`, { responseType: 'blob', signal });
   },
 
   getMyApplications(status = '') {

@@ -130,7 +130,7 @@ public class JobService {
      */
     @Transactional
     public JobResponse updateJob(Long employerId, Long jobId, CreateJobRequest request) {
-        Job job = jobRepository.findWithDetailsById(jobId)
+        Job job = jobRepository.findByIdForUpdate(jobId)
                 .orElseThrow(() -> new AppException("JOB_NOT_FOUND", "Không tìm thấy tin tuyển dụng"));
 
         // QT-JOB (FR-18): Kiểm tra quyền sở hữu tin tuyển dụng (Resource Ownership Check)
@@ -192,7 +192,7 @@ public class JobService {
      */
     @Transactional
     public JobResponse changeJobStatus(Long employerId, Long jobId, UpdateJobStatusRequest request) {
-        Job job = jobRepository.findWithDetailsById(jobId)
+        Job job = jobRepository.findByIdForUpdate(jobId)
                 .orElseThrow(() -> new AppException("JOB_NOT_FOUND", "Không tìm thấy tin tuyển dụng"));
 
         // QT-JOB (FR-23): Chỉ Nhà tuyển dụng sở hữu tin mới được phép đổi trạng thái tin
@@ -267,7 +267,7 @@ public class JobService {
         Pageable pageable = PageRequest.of(
                 Math.max(page, 0),
                 Math.min(Math.max(size, 1), 50),
-                Sort.by(Sort.Direction.DESC, "createdAt")
+                Sort.by(Sort.Direction.DESC, "createdAt", "id")
         );
 
         Page<Job> jobPage = jobRepository.findByEmployerId(employerId, pageable);

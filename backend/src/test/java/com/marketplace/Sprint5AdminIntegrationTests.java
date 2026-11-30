@@ -11,18 +11,31 @@ import com.marketplace.dtos.UpdateApplicationStatusRequest;
 import com.marketplace.dtos.UpdateJobStatusRequest;
 import com.marketplace.dtos.UpdateReviewStatusRequest;
 import com.marketplace.dtos.UpdateUserStatusRequest;
+import com.marketplace.entities.JobStatus;
+import com.marketplace.entities.User;
+import com.marketplace.repositories.JobRepository;
+import com.marketplace.repositories.UserRepository;
+import com.marketplace.security.UserPrincipal;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -47,6 +60,138 @@ class Sprint5AdminIntegrationTests {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private JobRepository jobRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Test
+    @DisplayName("FR-23/FR-27: Khôi phục tin vốn OPEN khi vừa đủ ứng viên đã duyệt")
+    void restoreJob_FR23_FR27_previouslyOpenAtCapacity_remainsOpen() throws Exception {
+        long jobId = 3L;
+        var student = asFixtureUser("sv2@vanlanguni.vn");
+        var employer = asFixtureUser("hr@cafegocpho.vn");
+        var admin = asFixtureUser("admin@vlu.edu.vn");
+        assertThat(jobRepository.findById(jobId).orElseThrow().getSlots()).isEqualTo(1);
+
+        MvcResult application = mockMvc.perform(post("/api/v1/jobs/{id}/applications", jobId)
+                        .with(student)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"coverLetter\":\"Hồ sơ kiểm thử khôi phục tin tuyển dụng.\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long applicationId = objectMapper.readTree(application.getResponse().getContentAsString())
+                .path("data").path("applicationId").asLong();
+        mockMvc.perform(patch("/api/v1/applications/{id}/status", applicationId)
+                        .with(employer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACCEPTED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACCEPTED"));
+        assertThat(jobRepository.findById(jobId).orElseThrow().getStatus().name()).isEqualTo("OPEN");
+
+        mockMvc.perform(patch("/api/v1/admin/jobs/{id}/status", jobId)
+                        .with(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"HIDDEN\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("HIDDEN"));
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(jobRepository.findById(jobId).orElseThrow().getStatusBeforeHidden()).isEqualTo(JobStatus.OPEN);
+
+        mockMvc.perform(patch("/api/v1/admin/jobs/{id}/status", jobId)
+                        .with(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"RESTORE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("OPEN"));
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(jobRepository.findById(jobId).orElseThrow().getStatus().name()).isEqualTo("OPEN");
+        assertThat(jobRepository.findById(jobId).orElseThrow().getStatusBeforeHidden()).isNull();
+    }
+
+    @Test
+    @DisplayName("FR-27: Giữ tin ẩn cũ khi chưa xác minh trạng thái gốc")
+    void restoreJob_FR27_missingPreviousStatus_returnsConflict() throws Exception {
+        var job = jobRepository.findById(3L).orElseThrow();
+        job.setStatus(JobStatus.HIDDEN);
+        jobRepository.saveAndFlush(job);
+
+        mockMvc.perform(patch("/api/v1/admin/jobs/{id}/status", job.getId())
+                        .with(asFixtureUser("admin@vlu.edu.vn"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"RESTORE\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_STATUS_TRANSITION"));
+        assertThat(jobRepository.findById(job.getId()).orElseThrow().getStatus()).isEqualTo(JobStatus.HIDDEN);
+    }
+
+    @Test
+    @DisplayName("FR-27: Chỉ Admin được ẩn và khôi phục tin")
+    void changeAdminJobStatus_FR27_nonAdmin_returnsForbidden() throws Exception {
+        long jobId = 3L;
+        var student = asFixtureUser("sv2@vanlanguni.vn");
+        var employer = asFixtureUser("hr@cafegocpho.vn");
+        var admin = asFixtureUser("admin@vlu.edu.vn");
+        for (var nonAdmin : List.of(student, employer)) {
+            mockMvc.perform(patch("/api/v1/admin/jobs/{id}/status", jobId)
+                            .with(nonAdmin)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"status\":\"HIDDEN\"}"))
+                    .andExpect(status().isForbidden());
+        }
+        mockMvc.perform(patch("/api/v1/admin/jobs/{id}/status", jobId)
+                        .with(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"HIDDEN\"}"))
+                .andExpect(status().isOk());
+        for (var nonAdmin : List.of(student, employer)) {
+            mockMvc.perform(patch("/api/v1/admin/jobs/{id}/status", jobId)
+                            .with(nonAdmin)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"status\":\"RESTORE\"}"))
+                    .andExpect(status().isForbidden());
+        }
+        assertThat(jobRepository.findById(jobId).orElseThrow().getStatus()).isEqualTo(JobStatus.HIDDEN);
+    }
+
+    @Test
+    @DisplayName("FR-27: Từ chối ẩn tin đã đóng và khôi phục tin đang mở")
+    void changeAdminJobStatus_FR27_invalidSourceStatus_returnsConflict() throws Exception {
+        var job = jobRepository.findById(3L).orElseThrow();
+        var admin = asFixtureUser("admin@vlu.edu.vn");
+
+        mockMvc.perform(patch("/api/v1/admin/jobs/{id}/status", job.getId())
+                        .with(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"RESTORE\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_STATUS_TRANSITION"));
+        job.setStatus(JobStatus.CLOSED);
+        jobRepository.saveAndFlush(job);
+        mockMvc.perform(patch("/api/v1/admin/jobs/{id}/status", job.getId())
+                        .with(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"HIDDEN\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_STATUS_TRANSITION"));
+        assertThat(jobRepository.findById(job.getId()).orElseThrow().getStatus()).isEqualTo(JobStatus.CLOSED);
+    }
+
+    private RequestPostProcessor asFixtureUser(String email) {
+        User user = userRepository.findByEmail(email).orElseThrow();
+        String role = user.getRole().name();
+        return authentication(UsernamePasswordAuthenticationToken.authenticated(
+                new UserPrincipal(user.getId(), user.getEmail(), role),
+                null, AuthorityUtils.createAuthorityList("ROLE_" + role)));
+    }
 
     private String loginAndGetToken(String email, String password) throws Exception {
         LoginRequest req = LoginRequest.builder()
@@ -118,7 +263,7 @@ class Sprint5AdminIntegrationTests {
     }
 
     @Test
-    @DisplayName("TC-S5-02 (FR-27): Admin ẩn tin OPEN/FILLED sang HIDDEN, khôi phục tự động về OPEN (< slots) hoặc FILLED (>= slots), và chặn ẩn tin COMPLETED/CLOSED (409)")
+    @DisplayName("TC-S5-02 (FR-27): Admin khôi phục trạng thái gốc của tin OPEN/FILLED và chặn ẩn tin đã hoàn thành")
     void adminJobHideAndSmartRestoreFlow() throws Exception {
         String adminToken = loginAndGetToken("admin@vlu.edu.vn", "Abc@12345");
         String employerToken = loginAndGetToken("hr@cafegocpho.vn", "Abc@12345");
@@ -173,7 +318,7 @@ class Sprint5AdminIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("FILLED"));
 
-        // 5. Admin ẩn tin #3 đang FILLED -> HIDDEN, sau đó khôi phục -> Vì acceptedCount (1) == slots (1) nên trở về FILLED
+        // 5. Tin #3 trở về FILLED vì chủ tin đã chốt tuyển trước khi Admin ẩn.
         mockMvc.perform(patch("/api/v1/admin/jobs/3/status")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)

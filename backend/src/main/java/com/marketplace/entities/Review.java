@@ -18,6 +18,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 
@@ -55,6 +57,7 @@ public class Review {
     private User reviewee;
 
     @Column(name = "rating", nullable = false)
+    @JdbcTypeCode(SqlTypes.TINYINT)
     private Integer rating;
 
     @Column(name = "comment", length = 1000)

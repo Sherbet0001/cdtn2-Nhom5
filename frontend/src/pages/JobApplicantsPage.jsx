@@ -17,6 +17,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import ReviewModal from '../components/ReviewModal';
+import ApplicationCvDialog from '../components/ApplicationCvDialog';
 import jobService from '../services/jobService';
 
 const STATUS_BADGE = {
@@ -46,6 +47,7 @@ const JobApplicantsPage = () => {
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState(null);
   const [reviewCandidate, setReviewCandidate] = useState(null);
+  const [cvApplication, setCvApplication] = useState(null);
 
   const loadJobAndApplicants = useCallback(async () => {
     setIsLoading(true);
@@ -362,7 +364,18 @@ const JobApplicantsPage = () => {
                   </div>
                 </div>
 
-                {app.studentCvContent && (
+                {app.cvFileName && (
+                  <button
+                    type="button"
+                    onClick={() => setCvApplication({ id: app.id, fileName: app.cvFileName, jobId })}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                  >
+                    <FileText className="h-4 w-4" />
+                    Xem CV
+                  </button>
+                )}
+
+                {!app.cvFileName && app.studentCvContent && (
                   <div className="mt-4 rounded-xl bg-slate-50 p-4">
                     <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
                       <FileText className="h-3.5 w-3.5" />
@@ -385,7 +398,7 @@ const JobApplicantsPage = () => {
                   </div>
                 )}
 
-                {app.status === 'PENDING' && (
+                {app.status === 'PENDING' && job && !['CLOSED', 'COMPLETED'].includes(job.status) && (
                   <div className="mt-4 flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
                     <button
                       type="button"
@@ -420,6 +433,15 @@ const JobApplicantsPage = () => {
             );
           })}
         </div>
+      )}
+
+      {cvApplication?.jobId === jobId && (
+        <ApplicationCvDialog
+          key={cvApplication.id}
+          applicationId={cvApplication.id}
+          fileName={cvApplication.fileName}
+          onClose={() => setCvApplication(null)}
+        />
       )}
 
       {/* Modal Đánh giá Sinh viên (FR-24) */}

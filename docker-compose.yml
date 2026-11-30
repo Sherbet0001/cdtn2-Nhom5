@@ -1,46 +1,58 @@
-version: '3.9'
-
 services:
   mysql:
     image: mysql:8.0
-    container_name: vlu-parttime-mysql
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DB_NAME:-student_job_marketplace}
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root123456}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: ${DB_USERNAME:-cdtn2}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
       TZ: Asia/Ho_Chi_Minh
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
-    ports:
-      - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1
+          -u "$$MYSQL_USER" -D "$$MYSQL_DATABASE" --batch
+          -e "SELECT status_before_hidden FROM tbl_jobs LIMIT 0; SELECT application_id FROM tbl_application_cvs LIMIT 0"
+          >/dev/null
       interval: 10s
       timeout: 5s
-      retries: 6
+      retries: 12
+      start_period: 30s
 
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: vlu-parttime-backend
     restart: unless-stopped
     depends_on:
       mysql:
         condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${DB_NAME:-student_job_marketplace}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8
-      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-root}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-root123456}
-      APP_JWT_SECRET: ${JWT_SECRET:-VluPartTimeJobMarketplaceSecretKey2026ForHmacSha256Authentication999}
-      APP_JWT_EXPIRATION_MS: 7200000
-    ports:
-      - "8080:8080"
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-cdtn2}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_SQL_INIT_MODE: never
+      SERVER_PORT: "8080"
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-7200}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/categories"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
   frontend:
     build:
@@ -48,12 +60,12 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_BASE_URL: /api/v1
-    container_name: vlu-parttime-frontend
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
-      - "5173:80"
+      - "127.0.0.1:${COMPOSE_FRONTEND_PORT:-5173}:80"
 
 volumes:
   mysql_data:

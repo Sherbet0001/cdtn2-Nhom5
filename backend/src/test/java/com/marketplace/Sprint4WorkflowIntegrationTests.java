@@ -19,19 +19,27 @@ import com.marketplace.repositories.ApplicationRepository;
 import com.marketplace.repositories.NotificationRepository;
 import com.marketplace.repositories.ReviewRepository;
 import com.marketplace.repositories.UserRepository;
+import com.marketplace.security.UserPrincipal;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -169,13 +177,32 @@ class Sprint4WorkflowIntegrationTests {
                 .andExpect(jsonPath("$.data.status").value("ACCEPTED"))
                 .andExpect(jsonPath("$.data.jobId").value(jobId));
 
-        // 6. NTD đổi trạng thái tin: OPEN -> FILLED rồi FILLED -> COMPLETED (FR-23)
+        // FR-23: Duyệt đủ chỉ tiêu vẫn cần chủ tin chủ động chốt tuyển.
+        assertThat(applicationRepository.countByJobIdAndStatus(jobId, ApplicationStatus.ACCEPTED)).isEqualTo(1);
+        assertThat(jobRepository.findById(jobId).orElseThrow().getStatus().name()).isEqualTo("OPEN");
         mockMvc.perform(patch("/api/v1/jobs/" + jobId + "/status")
                         .header("Authorization", "Bearer " + employerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new UpdateJobStatusRequest("FILLED"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("FILLED"));
+
+        User nextStudent = userRepository.findByEmail("sv1@vanlanguni.vn").orElseThrow();
+        var nextStudentAuthentication = UsernamePasswordAuthenticationToken.authenticated(
+                new UserPrincipal(nextStudent.getId(), nextStudent.getEmail(), "STUDENT"),
+                null, AuthorityUtils.createAuthorityList("ROLE_STUDENT"));
+        long applicationCount = applicationRepository.countByJobId(jobId);
+        long notificationCount = notificationRepository.count();
+        mockMvc.perform(post("/api/v1/jobs/{id}/applications", jobId)
+                        .with(authentication(nextStudentAuthentication))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(applyReq)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("JOB_NOT_OPEN"));
+        assertThat(jobRepository.findById(jobId).orElseThrow().getStatus().name()).isEqualTo("FILLED");
+        assertThat(applicationRepository.existsByJobIdAndStudentId(jobId, nextStudent.getId())).isFalse();
+        assertThat(applicationRepository.countByJobId(jobId)).isEqualTo(applicationCount);
+        assertThat(notificationRepository.count()).isEqualTo(notificationCount);
 
         mockMvc.perform(patch("/api/v1/jobs/" + jobId + "/status")
                         .header("Authorization", "Bearer " + employerToken)
@@ -606,6 +633,88 @@ class Sprint4WorkflowIntegrationTests {
                         .header("Authorization", "Bearer " + student2Token))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("FORBIDDEN_RESOURCE"));
+    }
+
+    @Test
+    void rejectsDecisionAfterJobCloses() throws Exception {
+        String employer = obtainToken("hr@cafegocpho.vn", "Abc@12345");
+        String student = obtainToken("sv1@vanlanguni.vn", "Abc@12345");
+        Long jobId = createSampleOpenJob(employer, "Tin đóng trước khi duyệt");
+        Long applicationId = submitSampleApplication(student, jobId);
+
+        mockMvc.perform(patch("/api/v1/jobs/" + jobId + "/status")
+                        .header("Authorization", "Bearer " + employer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CLOSED\"}"))
+                .andExpect(status().isOk());
+        for (String decision : new String[]{"ACCEPTED", "REJECTED"}) {
+            var result = decideApplication(employer, applicationId, decision);
+            assertThat(result.getResponse().getStatus()).isEqualTo(409);
+            assertThat(objectMapper.readTree(result.getResponse().getContentAsByteArray())
+                    .path("errorCode").asText()).isEqualTo("INVALID_STATUS_TRANSITION");
+        }
+        assertThat(applicationRepository.findById(applicationId).orElseThrow().getStatus())
+                .isEqualTo(ApplicationStatus.PENDING);
+        assertDecisionNotificationCount(student, applicationId, 0);
+    }
+
+    @Test
+    void concurrentDecisionsCommitOneResultAndOneNotification() throws Exception {
+        String employer = obtainToken("hr@cafegocpho.vn", "Abc@12345");
+        String student = obtainToken("sv1@vanlanguni.vn", "Abc@12345");
+        Long jobId = createSampleOpenJob(employer, "Tin kiểm thử duyệt đồng thời");
+        Long applicationId = submitSampleApplication(student, jobId);
+
+        var executor = Executors.newFixedThreadPool(2);
+        var barrier = new CyclicBarrier(2);
+        try {
+            var accept = executor.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return decideApplication(employer, applicationId, "ACCEPTED");
+            });
+            var reject = executor.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return decideApplication(employer, applicationId, "REJECTED");
+            });
+            var acceptedResult = accept.get(15, TimeUnit.SECONDS).getResponse();
+            var rejectedResult = reject.get(15, TimeUnit.SECONDS).getResponse();
+            assertThat(new int[]{acceptedResult.getStatus(), rejectedResult.getStatus()})
+                    .containsExactlyInAnyOrder(200, 409);
+            var conflict = acceptedResult.getStatus() == 409 ? acceptedResult : rejectedResult;
+            assertThat(objectMapper.readTree(conflict.getContentAsByteArray()).path("errorCode").asText())
+                    .isEqualTo("INVALID_STATUS_TRANSITION");
+            ApplicationStatus winner = acceptedResult.getStatus() == 200
+                    ? ApplicationStatus.ACCEPTED : ApplicationStatus.REJECTED;
+            assertThat(applicationRepository.findById(applicationId).orElseThrow().getStatus())
+                    .isEqualTo(winner);
+            assertDecisionNotificationCount(student, applicationId, 1);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private Long submitSampleApplication(String student, Long jobId) throws Exception {
+        var result = mockMvc.perform(post("/api/v1/jobs/" + jobId + "/applications")
+                        .header("Authorization", "Bearer " + student)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"coverLetter\":\"Demo application\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsByteArray())
+                .path("data").path("applicationId").asLong();
+    }
+
+    private MvcResult decideApplication(String employer, Long applicationId, String decision) throws Exception {
+        return mockMvc.perform(patch("/api/v1/applications/" + applicationId + "/status")
+                        .header("Authorization", "Bearer " + employer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateApplicationStatusRequest(decision))))
+                .andReturn();
+    }
+
+    private void assertDecisionNotificationCount(String student, Long applicationId, int count) throws Exception {
+        mockMvc.perform(get("/api/v1/notifications").header("Authorization", "Bearer " + student))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.applicationId == " + applicationId + ")]", hasSize(count)));
     }
 
     private Long createSampleOpenJob(String employerToken, String title) throws Exception {

@@ -241,8 +241,8 @@ public class AdminService {
      * - Admin chỉ ẩn (HIDDEN) được các tin đang ở trạng thái OPEN hoặc FILLED.
      * - Tin ở trạng thái CLOSED và COMPLETED không bị ẩn (trả về 409 INVALID_STATUS_TRANSITION).
      * - Khi khôi phục tin đang HIDDEN (request.status là OPEN, FILLED hoặc RESTORE):
-     *   + Tin trở về OPEN nếu số hồ sơ ACCEPTED < slots.
-     *   + Ngược lại trở về FILLED nếu số hồ sơ ACCEPTED >= slots.
+     *   + Tin trở về trạng thái OPEN hoặc FILLED đã lưu khi ẩn.
+     *   + Tin ẩn từ trước khi lưu trạng thái chỉ được khôi phục sau khi xác minh trạng thái gốc.
      *
      * @param jobId   ID tin tuyển dụng
      * @param request Yêu cầu đổi trạng thái (HIDDEN hoặc OPEN/FILLED/RESTORE)
@@ -251,7 +251,7 @@ public class AdminService {
      */
     @Transactional
     public JobResponse updateAdminJobStatus(Long jobId, AdminUpdateJobStatusRequest request) {
-        Job job = jobRepository.findWithDetailsById(jobId)
+        Job job = jobRepository.findByIdForUpdate(jobId)
                 .orElseThrow(() -> new AppException("JOB_NOT_FOUND", "Không tìm thấy tin tuyển dụng"));
 
         String rawStatus = request.getStatus().trim().toUpperCase();
@@ -266,9 +266,10 @@ public class AdminService {
                                 + currentStatus + ")"
                 );
             }
+            // FR-27: Lưu trạng thái gốc để Admin khôi phục mà không thay chủ tin chốt tuyển.
+            job.setStatusBeforeHidden(currentStatus);
             job.setStatus(JobStatus.HIDDEN);
         } else if ("OPEN".equals(rawStatus) || "FILLED".equals(rawStatus) || "RESTORE".equals(rawStatus)) {
-            // QT-JOB (FR-27, Mục 5): Khi khôi phục tin đang HIDDEN, trở về OPEN nếu số ACCEPTED < slots, ngược lại trở về FILLED
             if (currentStatus != JobStatus.HIDDEN) {
                 throw new AppException(
                         "INVALID_STATUS_TRANSITION",
@@ -276,9 +277,15 @@ public class AdminService {
                                 + currentStatus + ")"
                 );
             }
-            long acceptedCount = applicationRepository.countByJobIdAndStatus(jobId, ApplicationStatus.ACCEPTED);
-            JobStatus restoredStatus = (acceptedCount < job.getSlots()) ? JobStatus.OPEN : JobStatus.FILLED;
+            JobStatus restoredStatus = job.getStatusBeforeHidden();
+            if (restoredStatus != JobStatus.OPEN && restoredStatus != JobStatus.FILLED) {
+                throw new AppException(
+                        "INVALID_STATUS_TRANSITION",
+                        "Cần xác minh trạng thái tin tuyển dụng trước khi ẩn để khôi phục"
+                );
+            }
             job.setStatus(restoredStatus);
+            job.setStatusBeforeHidden(null);
         } else {
             throw new AppException("BAD_REQUEST", "Trạng thái cập nhật bởi Admin chỉ chấp nhận HIDDEN, OPEN, FILLED hoặc RESTORE");
         }

@@ -2,6 +2,7 @@ package com.marketplace.entities;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.Formula;
 
 import java.time.LocalDateTime;
 
@@ -36,6 +37,9 @@ public class JobApplication {
 
     @Column(name = "cover_letter", columnDefinition = "TEXT")
     private String coverLetter;
+
+    @Formula("(select cv.file_name from tbl_application_cvs cv where cv.application_id = id)")
+    private String cvFileName;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)

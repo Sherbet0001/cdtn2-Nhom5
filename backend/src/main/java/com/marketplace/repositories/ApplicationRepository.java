@@ -63,4 +63,7 @@ public interface ApplicationRepository extends JpaRepository<JobApplication, Lon
             "WHERE a.id = :id"
     )
     Optional<JobApplication> findWithDetailsById(@Param("id") Long id);
+
+    @Query("SELECT a.job.id FROM JobApplication a WHERE a.id = :id")
+    Optional<Long> findJobIdByApplicationId(@Param("id") Long id);
 }

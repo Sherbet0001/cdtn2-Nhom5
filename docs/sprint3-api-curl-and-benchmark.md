@@ -45,8 +45,8 @@ curl -X POST "http://localhost:8080/api/v1/jobs" \
 
 ### 1.5. Nhà tuyển dụng xem danh sách tin đã đăng (`FR-18`) và cập nhật tin (`FR-19`)
 ```bash
-# Danh sách tin của NTD
-curl -X GET "http://localhost:8080/api/v1/jobs/mine?page=0&size=10&sort=createdAt,desc" \
+# Danh sách tin của NTD, tin mới nhất trước (cùng thời điểm thì ID lớn hơn đứng trước)
+curl -X GET "http://localhost:8080/api/v1/jobs/mine?page=0&size=10" \
   -H "Authorization: Bearer <EMPLOYER_JWT_TOKEN>"
 
 # Cập nhật tin khi chưa COMPLETED/CLOSED

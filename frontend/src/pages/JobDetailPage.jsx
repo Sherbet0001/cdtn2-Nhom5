@@ -43,6 +43,8 @@ const APPLICATION_STATUS_BADGE = {
   },
 };
 
+const MAX_CV_BYTES = 5 * 1024 * 1024;
+
 const JobDetailPage = () => {
   const { id } = useParams();
   const { user, isAuthenticated } = useAuth();
@@ -52,6 +54,8 @@ const JobDetailPage = () => {
   const [fetchError, setFetchError] = useState(null);
 
   const [coverLetter, setCoverLetter] = useState('');
+  const [cvFile, setCvFile] = useState(null);
+  const [cvError, setCvError] = useState('');
   const [isApplying, setIsApplying] = useState(false);
   const [applyError, setApplyError] = useState(null);
   const [applySuccess, setApplySuccess] = useState('');
@@ -74,21 +78,44 @@ const JobDetailPage = () => {
   }, [id]);
 
   useEffect(() => {
+    setCvFile(null);
+    setCvError('');
     loadJobDetail();
   }, [loadJobDetail]);
 
+  const handleCvChange = (event) => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (file.size === 0 || file.size > MAX_CV_BYTES || !/\.pdf$/i.test(file.name)) {
+      setCvFile(null);
+      setCvError('Chọn tệp PDF có dung lượng lớn hơn 0 và tối đa 5 MiB.');
+      return;
+    }
+    setCvFile(file);
+    setCvError('');
+  };
+
+  const clearCv = () => {
+    setCvFile(null);
+    setCvError('');
+  };
+
   const handleApplySubmit = async (event) => {
     event.preventDefault();
+    if (cvError || isApplying) return;
     setIsApplying(true);
     setApplyError(null);
     setApplySuccess('');
 
     try {
-      await jobService.applyJob(id, { coverLetter: coverLetter.trim() });
+      await jobService.applyJob(id, { coverLetter: coverLetter.trim() }, cvFile);
       setApplySuccess(
         'Nộp hồ sơ ứng tuyển thành công! Nhà tuyển dụng đã nhận được thông báo mới.'
       );
       setCoverLetter('');
+      clearCv();
       await loadJobDetail();
     } catch (error) {
       setApplyError({
@@ -362,13 +389,41 @@ const JobDetailPage = () => {
                   className="w-full rounded-xl border border-slate-300 p-3.5 text-sm focus:border-red-600 focus:outline-none focus:ring-2 focus:ring-red-600/20"
                 />
                 <p className="mt-1 text-xs text-slate-500">
-                  Hệ thống sẽ đính kèm trực tiếp nội dung CV trong Hồ sơ cá nhân (/profile) của bạn.
+                  Bạn cần có nội dung CV trong hồ sơ cá nhân để ứng tuyển.
                 </p>
+              </div>
+
+              <div>
+                <label htmlFor="applicationCv" className="block text-sm font-semibold text-slate-700">
+                  CV đính kèm (không bắt buộc)
+                </label>
+                <input
+                  id="applicationCv"
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  disabled={isApplying}
+                  aria-describedby="applicationCvHint"
+                  aria-invalid={Boolean(cvError)}
+                  onChange={handleCvChange}
+                  className="mt-1 block max-w-full text-sm text-slate-700"
+                />
+                <p id="applicationCvHint" className="mt-1 text-xs text-slate-500">
+                  Một tệp PDF, tối đa 5 MiB.
+                </p>
+                {(cvFile || cvError) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    {cvFile && <span className="break-all">{cvFile.name}</span>}
+                    {cvError && <span role="alert" className="text-red-700">{cvError}</span>}
+                    <button type="button" onClick={clearCv} disabled={isApplying} className="font-semibold text-red-700 underline">
+                      Bỏ tệp
+                    </button>
+                  </div>
+                )}
               </div>
 
               <button
                 type="submit"
-                disabled={isApplying}
+                disabled={isApplying || Boolean(cvError)}
                 className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-red-700 disabled:opacity-60"
               >
                 {isApplying ? (

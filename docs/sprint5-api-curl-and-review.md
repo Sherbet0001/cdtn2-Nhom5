@@ -34,12 +34,14 @@ curl -X PATCH http://localhost:8080/api/v1/admin/jobs/1/status \
   -H "Content-Type: application/json" \
   -d '{"status":"HIDDEN"}'
 
-# Khôi phục tin đang HIDDEN (tự động về OPEN nếu acceptedCount < slots, ngược lại về FILLED)
+# Khôi phục tin đang HIDDEN về trạng thái OPEN hoặc FILLED trước khi ẩn
 curl -X PATCH http://localhost:8080/api/v1/admin/jobs/1/status \
   -H "Authorization: Bearer <ADMIN_JWT>" \
   -H "Content-Type: application/json" \
   -d '{"status":"RESTORE"}'
 ```
+
+FR-27 lưu trạng thái gốc trong cột nullable `tbl_jobs.status_before_hidden` khi Admin ẩn tin. Đây là thuộc tính bổ sung của thực thể Job trong ERD. Sau khi khôi phục, cột được đặt lại thành `NULL`. Tin đã ẩn từ trước migration và chưa xác minh được trạng thái gốc trả `409 INVALID_STATUS_TRANSITION`. FR-23 vẫn yêu cầu chủ tin chủ động chốt tuyển khi số `ACCEPTED` bằng chỉ tiêu.
 
 ### 1.4. CRUD Danh mục Ngành nghề & Địa điểm (`FR-28`, `FR-29`)
 ```bash

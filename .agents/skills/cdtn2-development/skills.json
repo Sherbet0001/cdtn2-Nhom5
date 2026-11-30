@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "path": ".agents/skills",
+      "include_only": [
+        "^cdtn2-development$"
+      ]
+    }
+  ]
+}

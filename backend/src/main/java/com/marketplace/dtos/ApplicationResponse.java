@@ -40,6 +40,7 @@ public class ApplicationResponse {
     private String studentSchool;
     private String studentMajor;
     private String studentCvContent;
+    private String cvFileName;
     private String coverLetter;
     private String status;
     private Boolean hasReviewed;

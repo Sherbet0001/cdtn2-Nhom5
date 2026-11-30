@@ -1,0 +1,262 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "CDTN2: Start Backend (MySQL)",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/backend/run-backend.ps1"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+      "problemMatcher": {
+        "owner": "cdtn2",
+        "pattern": {
+          "regexp": "^\\[ERROR\\]\\s+(.+\\.java):\\[(\\d+),(\\d+)\\]\\s+(.+)$",
+          "file": 1,
+          "line": 2,
+          "message": 4,
+          "column": 3
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^CDTN2 STARTING ",
+          "endsPattern": "^CDTN2 READY$"
+        },
+        "fileLocation": "absolute"
+      },
+      "isBackground": true
+    },
+    {
+      "label": "CDTN2: Start Frontend",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/frontend/run-frontend.ps1"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "CDTN2: Start All (MySQL)",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "CDTN2: Start Backend (MySQL)",
+        "CDTN2: Start Frontend"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "CDTN2: Start Backend (H2)",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/backend/run-backend.ps1",
+        "-Profile",
+        "H2"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+      "problemMatcher": {
+        "owner": "cdtn2",
+        "pattern": {
+          "regexp": "^\\[ERROR\\]\\s+(.+\\.java):\\[(\\d+),(\\d+)\\]\\s+(.+)$",
+          "file": 1,
+          "line": 2,
+          "message": 4,
+          "column": 3
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^CDTN2 STARTING ",
+          "endsPattern": "^CDTN2 READY$"
+        },
+        "fileLocation": "absolute"
+      },
+      "isBackground": true
+    },
+    {
+      "label": "CDTN2: Start Frontend (H2)",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/frontend/run-frontend.ps1",
+        "-Profile",
+        "H2"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+      "problemMatcher": [],
+      "hide": true
+    },
+    {
+      "label": "CDTN2: Start All (H2)",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "CDTN2: Start Backend (H2)",
+        "CDTN2: Start Frontend (H2)"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "CDTN2: Run Backend Tests",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/backend/run-backend.ps1",
+        "-RunTests"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "CDTN2: Build Frontend",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/frontend/run-frontend.ps1",
+        "-Build"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "CDTN2: Debug Backend (MySQL)",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/backend/run-backend.ps1",
+        "-Profile",
+        "MySQL",
+        "-DebugJvm"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+      "problemMatcher": {
+        "owner": "cdtn2",
+        "pattern": {
+          "regexp": "^\\[ERROR\\]\\s+(.+\\.java):\\[(\\d+),(\\d+)\\]\\s+(.+)$",
+          "file": 1,
+          "line": 2,
+          "message": 4,
+          "column": 3
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^CDTN2 STARTING ",
+          "endsPattern": "^CDTN2 READY$"
+        },
+        "fileLocation": "absolute"
+      },
+      "isBackground": true,
+      "hide": true
+    },
+    {
+      "label": "CDTN2: Debug Backend (H2)",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/backend/run-backend.ps1",
+        "-Profile",
+        "H2",
+        "-DebugJvm"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+      "problemMatcher": {
+        "owner": "cdtn2",
+        "pattern": {
+          "regexp": "^\\[ERROR\\]\\s+(.+\\.java):\\[(\\d+),(\\d+)\\]\\s+(.+)$",
+          "file": 1,
+          "line": 2,
+          "message": 4,
+          "column": 3
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^CDTN2 STARTING ",
+          "endsPattern": "^CDTN2 READY$"
+        },
+        "fileLocation": "absolute"
+      },
+      "isBackground": true,
+      "hide": true
+    }
+  ]
+}

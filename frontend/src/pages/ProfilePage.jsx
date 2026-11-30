@@ -19,8 +19,45 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import CvExtractionPanel from '../components/CvExtractionPanel';
 import profileService from '../services/profileService';
 import reviewService from '../services/reviewService';
+
+const MAX_CV_LENGTH = 5000;
+
+function addCvSkills(cvContent, draftSkills) {
+  const lines = cvContent.split('\n');
+  const normalize = (value) => value.trim().replace(/\s+/g, ' ');
+  const existing = new Set();
+  let insertAt = -1;
+
+  lines.forEach((line, index) => {
+    if (!/^kỹ năng:?$/iu.test(line.trim())) return;
+    let end = index + 1;
+    while (/^\s*[-*•]\s+/.test(lines[end] || '')) {
+      existing.add(normalize(lines[end].replace(/^\s*[-*•]\s+/, '')).toLowerCase());
+      end += 1;
+    }
+    insertAt = end;
+  });
+
+  const additions = [];
+  for (const line of draftSkills.split('\n')) {
+    const skill = normalize(line.replace(/^\s*[-*•]\s+/, ''));
+    const key = skill.toLowerCase();
+    if (skill && !existing.has(key)) {
+      existing.add(key);
+      additions.push(`- ${skill}`);
+    }
+  }
+  if (!additions.length) return cvContent;
+  if (insertAt >= 0) {
+    lines.splice(insertAt, 0, ...additions);
+    return lines.join('\n');
+  }
+  const separator = cvContent ? (cvContent.endsWith('\n') ? '\n' : '\n\n') : '';
+  return cvContent + separator + ['Kỹ năng:', ...additions].join('\n');
+}
 
 const ProfilePage = () => {
   const { user, syncUserProfileName } = useAuth();
@@ -119,6 +156,23 @@ const ProfilePage = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (submitError) setSubmitError(null);
     if (successToast) setSuccessToast('');
+  };
+
+  const applyCvDraft = (draft, includeSkills) => {
+    const cvContent = includeSkills ? addCvSkills(formData.cvContent, draft.skills) : formData.cvContent;
+    if (cvContent.length > MAX_CV_LENGTH) {
+      return 'Nội dung CV sẽ vượt quá 5.000 ký tự. Hãy giảm nội dung rồi áp dụng lại.';
+    }
+    setFormData({
+      ...formData,
+      fullName: draft.fullName.trim() || formData.fullName,
+      school: draft.school.trim() || formData.school,
+      major: draft.major.trim() || formData.major,
+      cvContent,
+    });
+    setSubmitError(null);
+    setSuccessToast('');
+    return '';
   };
 
   const handleSubmit = async (event) => {
@@ -452,6 +506,9 @@ const ProfilePage = () => {
               </div>
             )}
 
+            {isStudent && user?.role === 'STUDENT' && (
+              <CvExtractionPanel key={user.id} onApply={applyCvDraft} disabled={isSubmitting} />
+            )}
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
