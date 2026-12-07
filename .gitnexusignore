@@ -1,0 +1,64 @@
+# CDTN2 GitNexus index exclusions
+
+# Git and generated artifacts
+.git/
+.gitnexus/
+**/target/
+**/build/
+**/dist/
+**/node_modules/
+**/coverage/
+
+# IDE and agent configuration
+**/.idea/
+**/.vscode/
+**/.agents/
+**/.agent/
+**/.claude/
+**/.gemini/
+**/AGENTS.md
+**/CLAUDE.md
+**/GEMINI.md
+rules
+antigravityrules
+
+# Sensitive configuration
+**/.env
+**/.env.*
+**/application*.properties
+**/application*.yml
+**/application*.yaml
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/*credentials*
+**/*secret*
+
+# Seed and fixture data
+/backend/src/main/resources/data.sql
+/backend/src/test/resources/mysql-release-fixture.sql
+/database/seed.sql
+
+# Documentation and binary files
+/docs/
+**/*.pdf
+**/*.docx
+**/*.xlsx
+**/*.png
+**/*.jpg
+**/*.jpeg
+
+# Logs, backups and archives
+**/*.log
+**/*.bak
+**/*.backup
+**/*.zip
+**/*.7z
+**/*.tar
+**/*.gz
+
+# Root documentation
+/README.md

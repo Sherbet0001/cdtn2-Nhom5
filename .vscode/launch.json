@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "CDTN2: Debug Backend (MySQL)",
+      "request": "attach",
+      "hostName": "127.0.0.1",
+      "port": 5005,
+      "preLaunchTask": "CDTN2: Debug Backend (MySQL)"
+    },
+    {
+      "type": "java",
+      "name": "CDTN2: Debug Backend (H2)",
+      "request": "attach",
+      "hostName": "127.0.0.1",
+      "port": 5005,
+      "preLaunchTask": "CDTN2: Debug Backend (H2)"
+    }
+  ]
+}

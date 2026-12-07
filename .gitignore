@@ -1,0 +1,44 @@
+# Compiled output & dependencies
+**/target/
+**/build/
+**/dist/
+**/node_modules/
+
+# IDE & Editor files
+.idea/
+*.iws
+*.iml
+*.ipr
+**/.vscode/*
+!/.vscode/tasks.json
+!/.vscode/launch.json
+.settings/
+.classpath
+.project
+
+# System & rules
+.DS_Store
+Thumbs.db
+antigravityrules
+rules
+*.log
+
+# Environment variables & Sensitive files (Tuyệt đối không commit thông tin nhạy cảm / mật khẩu)
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+**/application-local.properties
+**/application-secret.properties
+**/application-prod.properties
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*credentials*
+*secret*
+!src/**
